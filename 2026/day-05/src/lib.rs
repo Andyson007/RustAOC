@@ -1,4 +1,6 @@
 #![feature(test)]
+
+use std::hint::assert_unchecked;
 extern crate test;
 
 pub fn parse(input: &str) -> Vec<Op> {
@@ -27,9 +29,9 @@ pub fn parse(input: &str) -> Vec<Op> {
                     assert_eq!(iter.next(), Some('-'));
                     assert_eq!(iter.next(), Some('>'));
                     let b: usize = iter.next().unwrap().to_digit(10).unwrap() as usize;
+                    debug_assert_eq!(iter.next(), None);
                     Op::Replace(a, b)
                 }
-                _ => unreachable!(),
             }
         })
         .collect()
@@ -78,7 +80,9 @@ impl Op {
         };
         ret
     }
+
     pub fn apply(&self, val: usize) -> Option<usize> {
+        unsafe { assert_unchecked(val < 10000) }; // 30µs gain
         let ret: usize = match self {
             Op::Add(x) => 10 * val + x,
             Op::Mul(x) => val * x,
