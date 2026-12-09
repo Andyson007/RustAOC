@@ -14,7 +14,6 @@ pub fn solve(seed: &str, start: usize, length: usize) -> String {
 }
 
 fn solve_internal(seed: &str, mut start: usize, end: usize) -> String {
-    eprintln!("[{start} {end}]");
     if start == end {
         return String::new();
     }
@@ -26,21 +25,13 @@ fn solve_internal(seed: &str, mut start: usize, end: usize) -> String {
         ans.push_str(&seed[start..]);
         start = seed.len();
     }
-    let entry_iter = (0..)
-        .skip(get_idx(start - seed.len()))
-        .map(|x| {
-            let mut entry = entry(x);
-            entry.pos += seed.len();
-            entry
-        })
-        .skip_while(move |x| {
-            let ret = x.pos + x.len <= start;
-            if ret {
-                eprintln!("{x:?}");
-            }
-            ret
-        });
-    for entry in entry_iter {
+    let entry_iter = (get_idx(start - seed.len()))..;
+    for i in entry_iter {
+        let entry = Entry {
+            pos: i * (i + 1) / 2 + seed.len(),
+            copy_start: i,
+            len: i + 1,
+        };
         if start >= end {
             break;
         }
@@ -56,32 +47,24 @@ fn solve_internal(seed: &str, mut start: usize, end: usize) -> String {
     ans
 }
 
-/// Gives an n such that x > n(n+1)(n+2)/6
+/// Gives an n such that n(n+1)/2 < x
 /// Aims to be as large as possible
 fn get_idx(x: usize) -> usize {
     let mut n = 1;
     while 2 * x > n * (n + 1) {
         n *= 2;
     }
-    let mut min = 1;
+    let mut min = 0;
     let mut max = n;
-    while min + 256 < max {
+    while min < max {
         let mid = (min + max) / 2 + 1;
-        match (2 * x).cmp(&(mid * (mid + 1))) {
-            Ordering::Less => max = mid - 1,
+        match (mid * (mid + 1)).cmp(&(2 * x)) {
+            Ordering::Less => min = mid,
             Ordering::Equal => return mid,
-            Ordering::Greater => min = mid,
+            Ordering::Greater => max = mid - 1,
         }
     }
-    min - 1
-}
-
-fn entry(idx: usize) -> Entry {
-    Entry {
-        pos: idx * (idx + 1) / 2,
-        copy_start: idx,
-        len: idx + 1,
-    }
+    min
 }
 
 #[derive(Debug)]
