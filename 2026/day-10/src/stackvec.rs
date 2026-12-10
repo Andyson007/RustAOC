@@ -1,6 +1,7 @@
 use core::slice;
 use std::fmt::Debug;
-use std::hash::Hash;
+use std::hash::{Hash, Hasher};
+use std::hint::unreachable_unchecked;
 use std::marker::PhantomData;
 use std::mem::{self, MaybeUninit};
 use std::ops::{Deref, DerefMut};
@@ -129,14 +130,13 @@ impl<const N: usize, T: PartialEq> PartialEq for StackVec<N, T> {
 
 impl<const N: usize, T: Eq> Eq for StackVec<N, T> {}
 
-impl<const N: usize, T: Hash> Hash for StackVec<N, T> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.len.hash(state);
-        self[..].hash(state);
+impl<const N: usize, T: BitEq> Hash for StackVec<N, T> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        unsafe { self.buf.hash_with_len(state, self.len) };
     }
 }
 
-impl<const N: usize, T: BitEq + PartialEq + Clone + Debug> StackVec<N, T> {
+impl<const N: usize, T: BitEq> StackVec<N, T> {
     pub fn biteq(&self, other: &Self) -> bool {
         if self.len() != other.len() {
             return false;
@@ -183,6 +183,7 @@ impl<const N: usize, T> RawVec<N, T> {
         }
     }
 
+    #[allow(unused)]
     fn clone_len(&self, len: usize) -> Self
     where
         T: Clone,
@@ -195,7 +196,7 @@ impl<const N: usize, T> RawVec<N, T> {
     }
 }
 
-impl<const N: usize, T: BitEq + PartialEq + Clone + Debug> RawVec<N, T> {
+impl<const N: usize, T: BitEq> RawVec<N, T> {
     /// # Safety
     /// self[0..len] are not uninit
     /// other[0..len] are not uninit
@@ -205,7 +206,9 @@ impl<const N: usize, T: BitEq + PartialEq + Clone + Debug> RawVec<N, T> {
             unsafe {
                 let a = (self.0.as_ptr() as *const u8).add(4 * i).cast_array::<4>();
                 let b = (other.0.as_ptr() as *const u8).add(4 * i).cast_array::<4>();
+                #[allow(unnecessary_transmutes)]
                 let a = mem::transmute::<[u8; 4], u32>(a.read());
+                #[allow(unnecessary_transmutes)]
                 let b = mem::transmute::<[u8; 4], u32>(b.read());
                 if a != b {
                     return false;
@@ -222,6 +225,49 @@ impl<const N: usize, T: BitEq + PartialEq + Clone + Debug> RawVec<N, T> {
                 full_len % 4,
             );
             a == b
+        }
+    }
+}
+
+impl<const N: usize, T: BitEq> RawVec<N, T> {
+    /// # Safety
+    /// self[0..len] are not uninit
+    pub unsafe fn hash_with_len<H: Hasher>(&self, state: &mut H, len: usize) {
+        let full_len: usize = size_of::<T>() * len;
+        for i in 0..full_len / 4 {
+            unsafe {
+                let elem_ptr = (self.0.as_ptr() as *const u8).add(4 * i).cast_array::<4>();
+                #[allow(unnecessary_transmutes)]
+                let elem = mem::transmute::<[u8; 4], u32>(elem_ptr.read());
+                state.write_u32(elem);
+            }
+        }
+        match full_len % 4 {
+            0 => (),
+            1 => unsafe {
+                let elem_ptr = (self.0.as_ptr() as *const u8)
+                    .add(4 * (full_len / 4))
+                    .cast_array::<1>();
+                #[allow(unnecessary_transmutes)]
+                let elem = mem::transmute::<[u8; 1], u8>(elem_ptr.read());
+                state.write_u8(elem);
+            },
+            2 => unsafe {
+                let elem_ptr = (self.0.as_ptr() as *const u8)
+                    .add(4 * (full_len / 4))
+                    .cast_array::<2>();
+                #[allow(unnecessary_transmutes)]
+                let elem = mem::transmute::<[u8; 2], u16>(elem_ptr.read());
+                state.write_u16(elem);
+            },
+            3 => unsafe {
+                let elem_ptr = (self.0.as_ptr() as *const u8)
+                    .add(4 * (full_len / 4))
+                    .cast_array::<3>();
+                #[allow(unnecessary_transmutes)]
+                state.write(&elem_ptr.read());
+            },
+            _ => unsafe { unreachable_unchecked() },
         }
     }
 }

@@ -6,7 +6,6 @@ use std::{
     ops::{Add, Index, IndexMut},
 };
 
-
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct Pos {
@@ -111,6 +110,30 @@ impl From<(usize, usize)> for Pos {
     }
 }
 
+impl<T> IndexMut<Dir> for [T; 4] {
+    fn index_mut(&mut self, dir: Dir) -> &mut Self::Output {
+        match dir {
+            Dir::Up => &mut self[0],
+            Dir::Down => &mut self[1],
+            Dir::Left => &mut self[2],
+            Dir::Right => &mut self[3],
+        }
+    }
+}
+
+impl<T> Index<Dir> for [T; 4] {
+    type Output = T;
+
+    fn index(&self, dir: Dir) -> &Self::Output {
+        match dir {
+            Dir::Up => &self[0],
+            Dir::Down => &self[1],
+            Dir::Left => &self[2],
+            Dir::Right => &self[3],
+        }
+    }
+}
+
 impl Display for Dir {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -128,4 +151,3 @@ pub fn display_dirs(dirs: &[Dir]) {
     }
     eprintln!();
 }
-

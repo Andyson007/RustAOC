@@ -26,7 +26,7 @@ fn solve_maze(maze: &[u8]) -> usize {
         .count();
     let mut mazes = Vec::new();
     let width = maze.split(|x| *x == b'\n').next().unwrap().len();
-    let height = maze.split(|x| *x == b'\n').count();
+    let _height = maze.split(|x| *x == b'\n').count();
     let len_per_maze = (width - 1) / maze_count + 1;
     for i in 0..maze_count {
         let mut grid = Vec::new();
@@ -90,6 +90,7 @@ fn solve_maze(maze: &[u8]) -> usize {
     sum
 }
 
+#[allow(unused)]
 fn display(grid: &[Vec<bool>], robot: Pos, shelter: Pos) {
     for y in 0..grid.len() {
         for x in 0..grid[0].len() {

@@ -5,9 +5,11 @@ edition = "2024"
 default-run = "part2"
 
 [dependencies]
+hashbrown = {version = "0.17.2", optional = true}
 
 [profile.release]
 debug = "line-tables-only"
 
 [features]
 moves = []
+threads = []

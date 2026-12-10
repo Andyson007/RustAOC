@@ -1,48 +1,97 @@
-#![feature(binary_heap_as_mut_slice)]
 #![feature(test)]
 
+#[cfg(feature = "hashbrown")]
+use hashbrown::HashSet;
+#[cfg(not(feature = "hashbrown"))]
+use std::collections::HashSet;
 extern crate test;
-use day_10::{DIRS, Dir, Pos, display_dirs, stackvec::StackVec};
-use std::collections::{BinaryHeap, HashSet};
+#[cfg(feature = "moves")]
+use day_10::display_dirs;
+use day_10::{DIRS, Dir, Pos, stackvec::StackVec};
+#[cfg(feature = "threads")]
+use std::thread;
+use std::{hint::black_box, mem};
 
 fn main() {
-    let ans = solve(include_str!("../../input"));
-    println!("{ans}");
-    if !(..759746304).contains(&ans) {
-        println!("Known too high");
-    }
+    // for _ in 0..100 {
+        let ans = solve(black_box(include_str!("../../input")));
+        black_box(ans);
+        // println!("{ans}");
+    // }
 }
 
+#[cfg(not(feature = "threads"))]
 pub fn solve(input: &str) -> usize {
     input
         .split("\n\n")
         .map(|x| solve_maze(x.as_bytes()))
-        .enumerate()
-        .inspect(|(i, x)| eprintln!("Solved {i}: {x}"))
-        .map(|x| x.1)
+        // .enumerate()
+        // .inspect(|(i, x)| eprintln!("Solved {i}: {x}"))
+        // .map(|x| x.1)
         .product()
 }
 
-fn compute_distances(grid: &[Vec<bool>]) -> Vec<Vec<Option<usize>>> {
-    let mut new = vec![vec![None; grid[0].len()]; grid.len()];
-    let mut curr = vec![Pos::new(grid.len() as u8 - 2, grid[0].len() as u8 - 2)];
-    let mut dist = 1;
-    new[Pos::new(grid.len() as u8 - 2, grid[0].len() as u8 - 2)] = Some(0);
-    while !curr.is_empty() {
-        let mut next = Vec::new();
-        for entry in curr {
-            for dir in DIRS {
-                let new_pos = entry + dir;
-                if grid[new_pos] && new[new_pos].is_none() {
-                    new[new_pos] = Some(dist);
-                    next.push(new_pos);
+#[cfg(feature = "threads")]
+pub fn solve(input: &str) -> usize {
+    thread::scope(|s| {
+        let handles = input
+            .split("\n\n")
+            .map(|x| s.spawn(|| solve_maze(x.as_bytes())))
+            .collect::<Vec<_>>();
+        let mut product = 1;
+        for handle in handles {
+            product *= handle.join().unwrap();
+        }
+        product
+    })
+}
+
+struct Maze {
+    grid: Vec<Vec<Option<usize>>>,
+    transition: Vec<Vec<[Pos; 4]>>,
+}
+
+impl Maze {
+    fn new(grid: &[Vec<bool>]) -> Maze {
+        let mut new = vec![vec![None; grid[0].len()]; grid.len()];
+        let mut curr = vec![Pos::new(grid.len() as u8 - 2, grid[0].len() as u8 - 2)];
+        let mut dist = 1;
+        new[Pos::new(grid.len() as u8 - 2, grid[0].len() as u8 - 2)] = Some(0);
+        while !curr.is_empty() {
+            let mut next = Vec::new();
+            for entry in curr {
+                for dir in DIRS {
+                    let new_pos = entry + dir;
+                    if grid[new_pos] && new[new_pos].is_none() {
+                        new[new_pos] = Some(dist);
+                        next.push(new_pos);
+                    }
                 }
             }
+            curr = next;
+            dist += 1;
         }
-        curr = next;
-        dist += 1;
+        let mut transition = Vec::with_capacity(grid.len());
+        transition.push(vec![]);
+        for y in 1..grid.len() - 1 {
+            let mut row = Vec::with_capacity(grid[0].len());
+            row.push([Pos::new(0, 0); 4]);
+            for x in 1..grid[0].len() - 1 {
+                row.push(DIRS.map(|dir| {
+                    let pos = Pos::new(x as u8, y as u8);
+                    let new_pos = pos + dir;
+                    if grid[new_pos] { new_pos } else { pos }
+                }));
+            }
+            row.push([Pos::new(0, 0); 4]);
+            transition.push(row);
+        }
+
+        Maze {
+            grid: new,
+            transition,
+        }
     }
-    new
 }
 
 fn solve_maze(maze: &[u8]) -> usize {
@@ -73,7 +122,7 @@ fn solve_maze(maze: &[u8]) -> usize {
             }
             grid.push(to_push);
         }
-        mazes.push(compute_distances(&grid));
+        mazes.push(Maze::new(&grid));
     }
     let state = State {
         robots: vec![Pos::new(1, 1); maze_count].into(),
@@ -82,60 +131,93 @@ fn solve_maze(maze: &[u8]) -> usize {
         moves: vec![],
         heuristic: 2 * len_per_maze - 2,
     };
-    // display(&mazes, &state.robots, state.shelter);
     let mut visited = HashSet::new();
-    visited.insert(state.robots.clone());
-    let mut heap = BinaryHeap::new();
+    let mut heap = Queue::new();
     heap.push(state);
     loop {
-        let Some(node) = heap.pop() else {
-            panic!();
-        };
-        if node.heuristic == 0 {
-            #[cfg(feature = "moves")]
-            display_dirs(&node.moves);
-            return node.dist;
-        }
-        // display(&mazes, &node.robots);
-        for dir in DIRS {
-            let next_state = node.clone().with_move(dir, &mazes);
-            if visited.insert(next_state.robots.clone()) {
-                heap.push(next_state);
-            } else {
-                // SAFETY
-                // 0 < i < slice.len() -> slice[(i - 1) / 2] >= slice[i]
-                let slice = unsafe { heap.as_mut_slice() };
-                let Some(pos) = slice.iter().position(|x| {
-                    x.robots.biteq(&next_state.robots)
-                    // x.robots == next_state.robots
-                }) else {
-                    continue;
-                };
-                if slice[pos].dist <= next_state.dist {
-                    continue;
-                }
-                slice[pos].dist = next_state.dist;
-                let mut i = pos;
-                while i > 0 && slice[(i - 1) / 2] < slice[i] {
-                    slice.swap((i - 1) / 2, i);
-                    i = (i - 1) / 2;
-                }
+        let (weight, nodes) = heap.pop();
+        for node in nodes {
+            if let Some(x) = handle_node(weight, node, &mut heap, &mut visited, &mazes) {
+                return x;
             }
         }
     }
 }
 
+fn handle_node(
+    weight: usize,
+    node: State,
+    heap: &mut Queue,
+    visited: &mut HashSet<StackVec<12, Pos>>,
+    mazes: &[Maze],
+) -> Option<usize> {
+    if !visited.insert(node.robots.clone()) {
+        return None;
+    }
+    if node.heuristic == 0 {
+        #[cfg(feature = "moves")]
+        display_dirs(&node.moves);
+        // println!("Explored: {}", visited.len());
+        // println!("Btree: {}", heap.len());
+        return Some(node.dist);
+    }
+    for dir in DIRS {
+        let next_state = node.clone().with_move(dir, &mazes);
+        if next_state.dist + next_state.heuristic == weight {
+            if let Some(x) = handle_node(weight, next_state, heap, visited, mazes) {
+                return Some(x);
+            }
+        } else {
+            heap.push(next_state);
+        }
+    }
+    None
+}
+
+struct Queue {
+    data: Vec<Vec<State>>,
+    min: usize,
+}
+
+impl Queue {
+    pub fn new() -> Self {
+        Self {
+            data: Vec::new(),
+            min: 0,
+        }
+    }
+
+    pub fn push(&mut self, data: State) {
+        let idx = data.dist + data.heuristic;
+        while self.data.len() <= idx {
+            self.data.push(Vec::new());
+        }
+        self.data[idx].push(data);
+        self.min = self.min.min(idx);
+    }
+
+    pub fn pop(&mut self) -> (usize, Vec<State>) {
+        while self.data.get(self.min).unwrap().is_empty() {
+            self.min += 1;
+        }
+        (
+            self.min,
+            mem::take(&mut self.data[self.min]),
+        )
+    }
+}
+
 #[allow(unused)]
-fn display(grid: &[Vec<Vec<Option<usize>>>], robot: &[Pos]) {
-    for y in 0..grid[0].len() {
-        for maze in 0..grid.len() {
-            for x in 0..grid[0][0].len() {
+fn display(mazes: &[Maze], robot: &[Pos]) {
+    for y in 0..mazes[0].grid.len() {
+        for maze in 0..mazes.len() {
+            for x in 0..mazes[0].grid[0].len() {
                 let pos = Pos::new(x as u8, y as u8);
                 if pos == robot[maze] {
                     eprint!("@");
-                } else if matches!(grid[maze][y][x], Some(0)) {
+                } else if matches!(mazes[maze].grid[y][x], Some(0)) {
                     eprint!("S");
-                } else if let Some(_dist) = grid[maze][y][x] {
+                } else if let Some(_dist) = mazes[maze].grid[y][x] {
                     eprint!(".");
                 } else {
                     eprint!("#")
@@ -150,7 +232,7 @@ fn display(grid: &[Vec<Vec<Option<usize>>>], robot: &[Pos]) {
 
 #[derive(Debug, Clone)]
 struct State {
-    robots: StackVec<16, Pos>,
+    robots: StackVec<12, Pos>,
     dist: usize,
     heuristic: usize,
     #[cfg(feature = "moves")]
@@ -177,21 +259,18 @@ impl Ord for State {
 }
 
 impl State {
-    pub fn h(&self, mazes: &[Vec<Vec<Option<usize>>>]) -> usize {
+    pub fn h(&self, mazes: &[Maze]) -> usize {
         mazes
             .iter()
             .zip(self.robots.iter())
-            .map(|(maze, robot)| maze[robot].unwrap())
+            .map(|(maze, robot)| maze.grid[robot].unwrap())
             .max()
             .unwrap()
     }
 
-    pub fn with_move(mut self, dir: Dir, mazes: &[Vec<Vec<Option<usize>>>]) -> Self {
+    pub fn with_move(mut self, dir: Dir, mazes: &[Maze]) -> Self {
         for (robot, maze) in self.robots.iter_mut().zip(mazes) {
-            let pos = *robot + dir;
-            if maze[pos].is_some() {
-                *robot = pos;
-            }
+            *robot = maze.transition[*robot][dir];
         }
         #[cfg(feature = "moves")]
         self.moves.push(dir);
