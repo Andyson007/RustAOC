@@ -1,28 +1,35 @@
 #![feature(test)]
 
-use std::cmp::Ordering;
+use std::{hint::black_box, sync::atomic::compiler_fence};
+
 extern crate test;
 
 fn main() {
-    let ans = solve("vnjqwtdb", 1683 + 100000000000000, 16);
-    println!("{ans}")
+    for _ in 0..10000000 {
+        let input = black_box("vnjqwtdb");
+        let pos = black_box(1683 + 100000000000000);
+        let len = black_box(16);
+        let ans = solve(input, pos, len);
+        black_box(ans);
+        compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 pub fn solve(seed: &str, start: usize, length: usize) -> String {
     let start = start - 1;
-    solve_internal(seed, start, start + length)
+    String::from_utf8(solve_internal(seed.as_bytes(), start, start + length)).unwrap()
 }
 
-fn solve_internal(seed: &str, mut start: usize, end: usize) -> String {
+fn solve_internal(seed: &[u8], mut start: usize, end: usize) -> Vec<u8> {
     if start == end {
-        return String::new();
+        return Vec::new();
     }
-    let mut ans = String::new();
+    let mut ans = Vec::new();
     if start < seed.len() {
         if end <= seed.len() {
-            return seed[start..end].to_string();
+            return seed[start..end].to_vec();
         }
-        ans.push_str(&seed[start..]);
+        ans.extend_from_slice(&seed[start..]);
         start = seed.len();
     }
     let entry_iter = (get_idx(start - seed.len()))..;
@@ -41,30 +48,14 @@ fn solve_internal(seed: &str, mut start: usize, end: usize) -> String {
             entry.copy_start + entry.len - (start - entry.pos) - len,
             entry.copy_start + entry.len - (start - entry.pos),
         );
-        ans.extend(to_push.chars().rev());
+        ans.extend(to_push.iter().rev());
         start = entry.pos + entry.len;
     }
     ans
 }
 
-/// Gives an n such that n(n+1)/2 < x
-/// Aims to be as large as possible
 fn get_idx(x: usize) -> usize {
-    let mut n = 1;
-    while 2 * x > n * (n + 1) {
-        n *= 2;
-    }
-    let mut min = 0;
-    let mut max = n;
-    while min < max {
-        let mid = (min + max) / 2 + 1;
-        match (mid * (mid + 1)).cmp(&(2 * x)) {
-            Ordering::Less => min = mid,
-            Ordering::Equal => return mid,
-            Ordering::Greater => max = mid - 1,
-        }
-    }
-    min
+    ((8 * x + 1).isqrt() - 1) / 2
 }
 
 #[derive(Debug)]

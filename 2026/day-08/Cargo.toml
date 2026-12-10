@@ -2,6 +2,6 @@
 name = "day-08"
 version = "0.1.0"
 edition = "2024"
-default-run = "part2"
+default-run = "iter"
 
 [dependencies]
