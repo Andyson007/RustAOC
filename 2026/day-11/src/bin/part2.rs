@@ -7,12 +7,12 @@ use std::{
 };
 
 fn main() {
-    for _ in 0..100000 {
+    // for _ in 0..100000 {
         let input = black_box(include_str!("../../input"));
         let ans = solve(input);
         black_box(ans);
         // println!("{ans}")
-    }
+    // }
 }
 
 pub fn solve(input: &str) -> usize {
@@ -180,8 +180,8 @@ impl Ranges {
             .collect::<Vec<isize>>();
         split_points.sort_unstable();
 
-        let a_vec = split_by_points(a, &split_points);
-        let b_vec = split_by_points(b, &split_points);
+        let a_vec = split_by_points(a, split_points.clone());
+        let b_vec = split_by_points(b, split_points);
 
         a_vec
             .into_iter()
@@ -212,35 +212,58 @@ impl Ranges {
     }
 }
 
-fn split_by_points(data: Vec<(usize, Range)>, points: &[isize]) -> Vec<(usize, Range)> {
-    let mut ret = Vec::new();
-    let mut iter = data.iter();
-    let mut cmp_iter = points.iter();
+fn split_by_points(
+    data: Vec<(usize, Range)>,
+    points: Vec<isize>,
+) -> impl Iterator<Item = (usize, Range)> {
+    let mut iter = data.into_iter();
+    let mut cmp_iter = points.into_iter();
 
-    let mut cmp = cmp_iter.next().unwrap();
-    let mut curr = *iter.next().unwrap();
-    loop {
-        if curr.1.start.is_some_and(|x| x == *cmp) {
-            let Some(next) = cmp_iter.next() else {
-                if !curr.1.is_empty() {
-                    ret.push(curr);
-                }
-                ret.extend(iter);
-                break;
-            };
-            cmp = next;
-        }
-        let (a, b) = curr.1.split(*cmp);
-        ret.push((curr.0, a));
-        curr.1 = b;
-        if curr.1.is_empty() {
-            let Some(next) = iter.next() else {
-                break;
-            };
-            curr = *next;
-        }
+    let cmp = cmp_iter.next().unwrap();
+    let curr = iter.next().unwrap();
+    SplitByPoints {
+        cmp_iter,
+        iter,
+        cmp,
+        curr,
     }
-    ret
+}
+
+struct SplitByPoints<I, J>
+where
+    I: Iterator<Item = isize>,
+    J: Iterator<Item = (usize, Range)>,
+{
+    cmp_iter: I,
+    iter: J,
+    cmp: isize,
+    curr: (usize, Range),
+}
+
+impl<I, J> Iterator for SplitByPoints<I, J>
+where
+    I: Iterator<Item = isize>,
+    J: Iterator<Item = (usize, Range)>,
+{
+    type Item = (usize, Range);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.curr.1.is_empty() {
+            let Some(next) = self.iter.next() else {
+                return None;
+            };
+            self.curr = next;
+        }
+        if self.curr.1.start.is_some_and(|x| x == self.cmp) {
+            let Some(next) = self.cmp_iter.next() else {
+                return None;
+            };
+            self.cmp = next;
+        }
+        let (a, b) = self.curr.1.split(self.cmp);
+        self.curr.1 = b;
+        return Some((self.curr.0, a));
+    }
 }
 
 #[derive(Copy, Clone, PartialEq)]

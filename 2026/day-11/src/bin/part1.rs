@@ -1,53 +1,54 @@
-use std::ops::{RangeFrom, RangeFull, RangeTo};
+#![feature(test)]
+extern crate test;
+
 use std::fmt::Debug;
+use std::hint::black_box;
+use std::ops::{RangeFrom, RangeFull, RangeTo};
 
 fn main() {
-    let ans = solve(include_str!("../../input"));
-    println!("{ans}")
+    for _ in 0..100000 {
+        let input = black_box(include_str!("../../input"));
+        let ans = solve(input);
+        black_box(ans);
+    }
+    // println!("{ans}")
 }
 
 pub fn solve(input: &str) -> isize {
-    let parsed = input.lines().map(|line| {
-        let mut iter = line.split_whitespace();
-        assert_eq!(iter.next(), Some("acc"));
-        assert_eq!(iter.next(), Some("="));
+    input.lines().fold(2026, |acc, line| {
+        let mut iter = line[6..].split_whitespace();
         let a = iter.next().unwrap();
         let op = iter.next().unwrap();
         let b = iter.next().unwrap();
-        let condition = if matches!(iter.next(), Some("if")) {
+        if matches!(iter.next(), Some("if")) {
             assert_eq!(iter.next(), Some("acc"));
             let op = iter.next().unwrap();
             let c = iter.next().unwrap();
 
             match op {
-                "<" => (..(c.parse().unwrap())).into(),
-                ">" => ((c.parse().unwrap())..).into(),
+                "<" => {
+                    if acc >= c.parse().unwrap() {
+                        return acc;
+                    }
+                }
+                ">" => {
+                    if acc <= c.parse().unwrap() {
+                        return acc;
+                    }
+                }
                 _ => unreachable!(),
             }
-        } else {
-            (..).into()
         };
 
-        let acc_mul = if op == "-" && b == "acc" { -1 } else { 1 };
-        Entry {
-            acc_mul,
-            offset: if op == "-" && a == "acc" {
-                -b.parse::<isize>().unwrap()
-            } else if a == "acc" {
-                b.parse::<isize>().unwrap()
-            } else {
-                a.parse().unwrap()
-            },
-            condition,
-        }
-    });
-    parsed.fold(2026, |acc, curr| {
-        eprintln!("{acc} {curr:?} {}", curr.condition.contains(acc));
-        if curr.condition.contains(acc) {
-            curr.offset + curr.acc_mul * acc
+        let is_neg = op == "-" && b == "acc";
+        let offset = if op == "-" && a == "acc" {
+            -b.parse::<isize>().unwrap()
+        } else if a == "acc" {
+            b.parse::<isize>().unwrap()
         } else {
-            acc
-        }
+            a.parse().unwrap()
+        };
+        if is_neg { offset - acc } else { offset + acc }
     })
 }
 
@@ -67,7 +68,6 @@ impl Debug for Range {
         ))
     }
 }
-
 
 struct Range {
     start: Option<isize>,
@@ -104,5 +104,36 @@ impl From<RangeFull> for Range {
 impl Range {
     pub fn contains(&self, value: isize) -> bool {
         self.start.is_none_or(|x| value > x) && self.end.is_none_or(|x| value < x)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::solve;
+    use test::{Bencher, black_box};
+
+    #[test]
+    fn example() {
+        let input = "acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359";
+        let ans = solve(input);
+        assert_eq!(ans, 3545);
+    }
+
+    #[bench]
+    fn part2(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), 15206733);
+        b.iter(|| solve(input));
     }
 }
