@@ -1,0 +1,8 @@
+[package]
+name = "day-01"
+version = "0.1.0"
+edition = "2024"
+default-run = "part1"
+
+[profile.release]
+debug = "line-tables-only"
