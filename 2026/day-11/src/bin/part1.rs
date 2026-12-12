@@ -3,6 +3,7 @@ extern crate test;
 
 use std::fmt::Debug;
 use std::hint::black_box;
+use std::io::Read;
 use std::ops::{RangeFrom, RangeFull, RangeTo};
 
 fn main() {
@@ -15,41 +16,61 @@ fn main() {
 }
 
 pub fn solve(input: &str) -> isize {
-    input.lines().fold(2026, |acc, line| {
-        let mut iter = line[6..].split_whitespace();
-        let a = iter.next().unwrap();
-        let op = iter.next().unwrap();
-        let b = iter.next().unwrap();
-        if matches!(iter.next(), Some("if")) {
-            assert_eq!(iter.next(), Some("acc"));
+    input
+        .as_bytes()
+        .split(|x| *x == 10)
+        .filter(|x| !x.is_empty())
+        .fold(2026, |acc, line| {
+            let mut iter = line[6..].split(|x| *x == b' ');
+            let a = iter.next().unwrap();
             let op = iter.next().unwrap();
-            let c = iter.next().unwrap();
+            let b = iter.next().unwrap();
+            if matches!(iter.next(), Some(b"if")) {
+                iter.next();
+                let op = iter.next().unwrap();
+                let c = iter.next().unwrap();
 
-            match op {
-                "<" => {
-                    if acc >= c.parse().unwrap() {
-                        return acc;
+                match op {
+                    b"<" => {
+                        if acc >= parse_int(c) {
+                            return acc;
+                        }
                     }
-                }
-                ">" => {
-                    if acc <= c.parse().unwrap() {
-                        return acc;
+                    b">" => {
+                        if acc <= parse_int(c) {
+                            return acc;
+                        }
                     }
+                    _ => unreachable!(),
                 }
-                _ => unreachable!(),
-            }
-        };
+            };
 
-        let is_neg = op == "-" && b == "acc";
-        let offset = if op == "-" && a == "acc" {
-            -b.parse::<isize>().unwrap()
-        } else if a == "acc" {
-            b.parse::<isize>().unwrap()
-        } else {
-            a.parse().unwrap()
-        };
-        if is_neg { offset - acc } else { offset + acc }
-    })
+            let is_neg = op == b"-" && b == b"acc";
+            let offset = if op == b"-" && a == b"acc" {
+                -parse_int(b)
+            } else if a == b"acc" {
+                parse_int(b)
+            } else {
+                parse_int(a)
+            };
+            if is_neg { offset - acc } else { offset + acc }
+        })
+}
+
+pub fn parse_int(slice: &[u8]) -> isize {
+    let mut mul = 1;
+    let mut ret = 0;
+    let is_negative = slice[0] == b'-';
+    for b in slice
+        .into_iter()
+        .skip(if is_negative { 1 } else { 0 })
+        .rev()
+        .map(|x| *x as isize)
+    {
+        ret += (b ^ 48) * mul;
+        mul *= 10;
+    }
+    if is_negative { -ret } else { ret }
 }
 
 #[derive(Debug)]

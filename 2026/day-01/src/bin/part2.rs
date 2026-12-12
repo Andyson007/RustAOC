@@ -1,3 +1,6 @@
+#![feature(test)]
+extern crate test;
+
 use std::collections::HashMap;
 
 fn main() {
@@ -19,4 +22,20 @@ pub fn solve(iter: impl Iterator<Item = usize>) -> usize {
 
     eprintln!("{arr:?}");
     arr[0].0 * arr[1].0 * arr[2].0
+}
+
+#[cfg(test)]
+mod tests {
+    use std::hint::black_box;
+
+    use test::Bencher;
+
+    use crate::{parse, solve};
+
+    #[bench]
+    fn part1(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(parse(input)), 544753692);
+        b.iter(|| solve(parse(input)));
+    }
 }

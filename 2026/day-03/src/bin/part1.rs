@@ -1,3 +1,6 @@
+#![feature(test)]
+extern crate test;
+
 fn main() {
     let ans = solve(include_str!("../../input"));
     println!("{ans}")
@@ -39,7 +42,9 @@ pub fn solve(input: &str) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
+    use test::Bencher;
+
     use crate::solve;
 
     #[test]
@@ -51,5 +56,12 @@ mod test {
 #..#",
         );
         assert_eq!(ans, 2)
+    }
+
+    #[bench]
+    fn part1(b: &mut Bencher) {
+        let input = include_str!("../../input");
+        assert_eq!(solve(input), 273);
+        b.iter(|| solve(input));
     }
 }

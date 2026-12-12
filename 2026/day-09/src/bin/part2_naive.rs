@@ -52,29 +52,9 @@ fn deduced_reduction(grid: Vec<Vec<Cell>>) -> Vec<Vec<Cell>> {
                 forced_reduction(&mut grid);
                 possibles.push((!has_contradiction(&grid), grid));
             }
-            if y == 4 && x == 1 {
-                // panic!("{:?}", possibles.iter().map(|x| x.0).collect::<Vec<_>>());
-            }
             if possibles.iter().filter(|x| x.0).count() == 1 {
                 return possibles.into_iter().find(|x| x.0).unwrap().1;
             }
-        }
-    }
-    for y in 0..height {
-        for x in 0..width {
-            if grid[y][x] != Cell::Damaged {
-                continue;
-            }
-            let mut possibles = vec![];
-            for guess in &Cell::SHAPES {
-                let mut grid = grid.clone();
-                grid[y][x] = *guess;
-
-                forced_reduction(&mut grid);
-                display(&grid);
-                possibles.push((!has_contradiction(&grid), grid));
-            }
-            panic!("{:?}", possibles.iter().map(|x| x.0).collect::<Vec<_>>());
         }
     }
     panic!("stuck");
@@ -422,13 +402,14 @@ impl Cell {
 mod tests {
     use std::hint::black_box;
 
-use crate::{
+    use crate::{
         Cell, deduced_reduction, display, forced_reduction, has_contradiction, parse, solve,
         valid_connections,
     };
 
     use test::Bencher;
 
+    #[ignore]
     #[bench]
     fn part2_bench(b: &mut Bencher) {
         let input = black_box(include_str!("../../input"));

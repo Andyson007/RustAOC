@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+#![feature(test)]
+extern crate test;
 
 fn main() {
     let ans = solve(include_str!("../../input"));
-    println!("{ans}")
+    println!("{ans}");
 }
 
 pub fn solve(input: &str) -> usize {
@@ -35,8 +36,10 @@ pub fn solve(input: &str) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use crate::solve;
+    use std::hint::black_box;
+    use test::Bencher;
 
     #[test]
     fn example() {
@@ -57,5 +60,12 @@ b?g??
 ?r??v?r",
         );
         assert_eq!(ans, 16)
+    }
+
+    #[bench]
+    fn part2(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), 1574);
+        b.iter(|| solve(input));
     }
 }

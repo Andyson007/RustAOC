@@ -6,3 +6,5 @@ default-run = "part1"
 
 [dependencies]
 
+[profile.release]
+debug = "line-tables-only"

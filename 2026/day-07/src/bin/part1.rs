@@ -1,3 +1,6 @@
+#![feature(test)]
+extern crate test;
+
 use std::{collections::HashMap, ops::Add};
 
 fn main() {
@@ -58,7 +61,7 @@ fn get_coord(name: &str, map: &HashMap<&str, Position<'_>>) -> Pos {
                 x: (a_pos.x + b_pos.x) / 2,
                 y: (a_pos.y + b_pos.y) / 2,
             }
-        },
+        }
     }
 }
 
@@ -92,5 +95,20 @@ impl Add for Pos {
             x: self.x + rhs.x,
             y: self.y + rhs.y,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::hint::black_box;
+    use test::Bencher;
+
+    use crate::{solve, parse};
+
+    #[bench]
+    fn part1(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(parse(input)), (14998, 12951));
+        b.iter(|| solve(parse(input)));
     }
 }

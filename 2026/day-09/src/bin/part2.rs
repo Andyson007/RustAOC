@@ -1,10 +1,19 @@
 #![feature(test)]
 extern crate test;
-use std::{fmt::Display, ops::Neg};
+use std::{
+    hint::black_box,
+    num::{NonZero, NonZeroUsize},
+};
+
+use day_09::cell::{Cell, DIRS, Pos, force_border, mark_obstacles, offset};
 
 fn main() {
-    let ans = solve(parse(include_str!("../../input")));
-    println!("{ans}");
+    // for i in 0..1000 {
+        let input = black_box(include_str!("../../input"));
+        let ans = solve(parse(input));
+        // println!("{ans}");
+        black_box(ans);
+    // }
 }
 
 fn parse(input: &str) -> Vec<Vec<Cell>> {
@@ -15,83 +24,65 @@ fn parse(input: &str) -> Vec<Vec<Cell>> {
 }
 
 fn solve(mut grid: Vec<Vec<Cell>>) -> usize {
+    let height = grid.len();
     force_border(&mut grid);
+    // display(&grid);
     mark_obstacles(&mut grid);
-    display(&grid);
-    for y in 0..grid.len() {
-        for x in 0..grid[0].len() {
-            propagate_cell((x, y), &mut grid);
-        }
-    }
-    eprintln!("{:06b}", grid[0][1].0);
-    propagate_cell((0, 0), &mut grid);
-    eprintln!("{:06b}", grid[0][1].0);
-    propagate_cell((2, 0), &mut grid);
-    eprintln!("{:06b}", grid[0][1].0);
-    display(&grid);
-    grid.iter()
-        .map(|row| row.iter().map(|x| x.get_value()).sum::<usize>())
-        .sum()
-}
+    let mut dsu = Dsu::with_capacity(grid.len() * grid[0].len());
 
-fn force_border(grid: &mut [Vec<Cell>]) {
-    let width = grid[0].len();
-    let height = grid.len();
-
-    for i in 0..width {
-        grid[0][i].make_impossible(Dir::Up);
-        grid[height - 1][i].make_impossible(Dir::Down);
-    }
-    for i in 0..height {
-        grid[i][0].make_impossible(Dir::Left);
-        grid[i][width - 1].make_impossible(Dir::Right);
-    }
-}
-
-fn propagate_cell((x, y): (usize, usize), grid: &mut [Vec<Cell>]) {
-    let width = grid[0].len();
-    let height = grid.len();
-    let mut todo = vec![(x, y)];
-    while let Some((x, y)) = todo.pop() {
-        eprintln!("{todo:?}: {x}, {y}");
-        for dir in DIRS.iter().chain(&DIRS) {
-            let Some((new_x, new_y)) = offset((x, y), (width, height), *dir) else {
-                continue;
-            };
-            eprint!("{dir:?} ");
-            let prev = grid[new_y][new_x];
-            if grid[y][x].must(*dir) {
-                eprintln!("must");
-                grid[new_y][new_x].force(-*dir);
-            } else if !grid[y][x].can(*dir) {
-                eprintln!("can't");
-                grid[new_y][new_x].make_impossible(-*dir);
-            } else {
-                eprintln!();
-            }
-            if grid[new_y][new_x] != prev {
-                eprintln!("{:06b} {:06b}", prev.0, grid[new_y][new_x].0);
-                todo.push((new_x, new_y));
+    while {
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                propagate_cell((x, y), &mut grid, &mut dsu);
             }
         }
-    }
+        grid.iter()
+            .any(|row| row.iter().any(|cell| !cell.is_determined()))
+    } {}
+    // display(&grid);
+    calculate(&grid)
 }
 
-fn mark_obstacles(grid: &mut [Vec<Cell>]) {
-    let width = grid[0].len();
-    let height = grid.len();
-    for y in 0..height {
-        for x in 0..width {
-            // is this an obstacle
-            if grid[y][x].0 == 0 {
-                for dir in DIRS {
-                    let Some((new_x, new_y)) = offset((x, y), (width, height), dir) else {
-                        continue;
-                    };
-                    grid[new_y][new_x].make_impossible(-dir);
-                }
-            }
+struct Dsu {
+    parents: Vec<Option<NonZero<usize>>>,
+}
+
+impl Dsu {
+    #[allow(unused)]
+    pub fn new() -> Self {
+        Self::with_capacity(0)
+    }
+
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            parents: vec![None; capacity + 1],
         }
+    }
+
+    pub fn make_eq(&mut self, a: usize, b: usize) -> bool {
+        let a_parent = self.get_parent(NonZeroUsize::new(a + 1).unwrap());
+        let b_parent = self.get_parent(NonZeroUsize::new(b + 1).unwrap());
+        if a_parent != b_parent {
+            self.parents[b_parent.get()] = Some(a_parent);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn are_eq(&mut self, a: usize, b: usize) -> bool {
+        let a_parent = self.get_parent(NonZeroUsize::new(a + 1).unwrap());
+        let b_parent = self.get_parent(NonZeroUsize::new(b + 1).unwrap());
+        a_parent == b_parent
+    }
+
+    pub fn get_parent(&mut self, i: NonZero<usize>) -> NonZero<usize> {
+        let Some(elem) = self.parents[i.get()] else {
+            return i;
+        };
+        let ret = self.get_parent(elem);
+        self.parents[i.get()] = Some(ret);
+        ret
     }
 }
 
@@ -105,6 +96,50 @@ fn calculate(grid: &[Vec<Cell>]) -> usize {
     sum
 }
 
+fn propagate_cell((x, y): (usize, usize), grid: &mut [Vec<Cell>], dsu: &mut Dsu) {
+    if grid[y][x].is_obstacle() {
+        return;
+    }
+    let width = grid[0].len();
+    let height = grid.len();
+    let mut todo = vec![(x, y)];
+    while let Some((x, y)) = todo.pop() {
+        for dir in DIRS {
+            let Some((new_x, new_y)) = offset((x, y), (width, height), dir) else {
+                continue;
+            };
+            let prev = grid[y][x];
+            let prev_new = grid[new_y][new_x];
+            let mut add_self = false;
+            let mut add_new = false;
+            if grid[y][x].must(dir) {
+                if dsu.make_eq(y + x * height, new_y + new_x * height) {
+                    add_self = true;
+                    add_new = true;
+                };
+                grid[new_y][new_x].force(-dir);
+            }
+            if !grid[y][x].can(dir) {
+                grid[new_y][new_x].make_impossible(-dir);
+            }
+            if grid[y][x].can(dir)
+                && !grid[y][x].must(dir)
+                && dsu.are_eq(y + x * height, new_y + new_x * height)
+            {
+                grid[y][x].make_impossible(dir);
+                grid[new_y][new_x].make_impossible(-dir);
+            }
+            if add_self || prev != grid[y][x] {
+                todo.push((x, y));
+            }
+            if add_new || prev_new != grid[new_y][new_x] {
+                todo.push((new_x, new_y));
+            }
+        }
+    }
+}
+
+#[allow(unused)]
 fn display(grid: &[Vec<Cell>]) {
     for y in 0..grid.len() {
         for x in 0..grid[0].len() {
@@ -115,119 +150,34 @@ fn display(grid: &[Vec<Cell>]) {
     println!();
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Dir {
-    Right,
-    Left,
-    Up,
-    Down,
-}
+#[cfg(test)]
+mod tests {
+    use crate::display;
+    use crate::{parse, solve};
+    use test::Bencher;
+    use test::black_box;
 
-const DIRS: [Dir; 4] = [Dir::Right, Dir::Left, Dir::Up, Dir::Down];
-
-fn offset(
-    (x, y): (usize, usize),
-    (width, height): (usize, usize),
-    dir: Dir,
-) -> Option<(usize, usize)> {
-    Some(match dir {
-        Dir::Right if x != width - 1 => (x + 1, y),
-        Dir::Left if x != 0 => (x - 1, y),
-        Dir::Up if y != 0 => (x, y - 1),
-        Dir::Down if y != height - 1 => (x, y + 1),
-        _ => return None,
-    })
-}
-
-impl Neg for Dir {
-    type Output = Self;
-
-    fn neg(self) -> Self::Output {
-        match self {
-            Dir::Right => Dir::Left,
-            Dir::Left => Dir::Right,
-            Dir::Up => Dir::Down,
-            Dir::Down => Dir::Up,
-        }
-    }
-}
-
-fn get_dir_mask(dir: Dir) -> u8 {
-    match dir {
-        Dir::Right => 0b011001,
-        Dir::Left => 0b100101,
-        Dir::Up => 0b001110,
-        Dir::Down => 0b110010,
-    }
-}
-
-// 0: Horizontal
-// 1: Vertical
-// 2: TL
-// 3: TR
-// 4: BR
-// 5: BL
-#[derive(Copy, Clone, PartialEq, Eq)]
-struct Cell(u8);
-
-impl Cell {
-    pub fn can(self, dir: Dir) -> bool {
-        get_dir_mask(dir) & self.0 != 0
+    #[test]
+    fn part1_example() {
+        let input = "..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........";
+        let ans = solve(parse(input));
+        assert_eq!(ans, 2663193);
     }
 
-    pub fn must(&self, dir: Dir) -> bool {
-        get_dir_mask(dir) & self.0 == self.0
-    }
-
-    pub fn force(&mut self, dir: Dir) {
-        self.0 &= get_dir_mask(dir);
-    }
-    pub fn make_impossible(&mut self, dir: Dir) {
-        self.0 &= !get_dir_mask(dir);
-    }
-
-    pub fn from_char(c: char) -> Self {
-        Self(match c {
-            '#' => 0,
-            '.' => 0b111111,
-            '-' | '─' => 0b000001,
-            '|' | '│' => 0b000010,
-            'J' | '┘' => 0b000100,
-            'L' | '└' => 0b001000,
-            'F' | '┌' => 0b010000,
-            '7' | '┐' => 0b100000,
-            x => panic!("Could not recognize: {x}"),
-        })
-    }
-
-    pub fn get_value(self) -> usize {
-        match self.0 {
-            0b000001 => 3,
-            0b000010 => 2,
-            0b000100 => 13,
-            0b001000 => 11,
-            0b010000 => 5,
-            0b100000 => 7,
-            _ => panic!("Not fully deduced"),
-        }
-    }
-}
-
-impl Display for Cell {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self.0 {
-                0b000001 => '─',
-                0b000010 => '│',
-                0b000100 => '┘',
-                0b001000 => '└',
-                0b010000 => '┌',
-                0b100000 => '┐',
-                0 => '#',
-                _ => '.',
-            }
-        )
+    #[bench]
+    fn part2(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        let ans = solve(parse(input));
+        assert_eq!(ans, 8696103807);
+        b.iter(|| solve(parse(input)));
     }
 }

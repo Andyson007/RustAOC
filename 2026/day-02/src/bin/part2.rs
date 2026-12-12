@@ -1,3 +1,5 @@
+#![feature(test)]
+extern crate test;
 fn main() {
     let ans = solve(include_str!("../../input"));
     println!("{ans}")
@@ -9,15 +11,15 @@ pub fn solve(input: &str) -> usize {
         counts[(x - b'a') as usize] += 1;
     }
     let mut x = String::new();
+    let mut sum = 0;
     for y in "rvbgyo".bytes() {
         let c = counts[(y - b'a') as usize];
-        for _ in 0..c {
+        if c > 1 {
             x.push(y as char);
+            sum += (c - 1) * 6;
         }
     }
-    println!("{x}");
-    println!("{counts:?}");
-    calc_dist(&x)
+    calc_dist(&x) + sum
 }
 
 pub fn calc_dist(input: &str) -> usize {
@@ -41,12 +43,21 @@ pub fn calc_dist(input: &str) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use crate::solve;
+    use std::hint::black_box;
+    use test::Bencher;
 
     #[test]
     fn example() {
         assert_eq!(solve(r"rybryb"), 32);
         assert_eq!(solve(r"vrvbvg"), 33);
+    }
+
+    #[bench]
+    fn part2(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), 5683);
+        b.iter(|| solve(input))
     }
 }

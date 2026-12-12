@@ -32,11 +32,11 @@ pub fn gen_top(mut connections: HashMap<usize, Vec<usize>>) -> (Vec<usize>, Vec<
         let conn = *conn;
         border.push(conn);
         if connections.get(&conn).unwrap().len() == 2 {
-            if top.is_none() {
+            if let Some(top) = top {
+                return (top, border);
+            } else {
                 let last = *border.last().unwrap();
                 top = Some(mem::replace(&mut border, vec![last]));
-            } else {
-                return (top.unwrap(), border);
             }
         }
         connections.get_mut(&curr).unwrap().remove(idx);
@@ -86,7 +86,7 @@ pub fn solve(input: &str) -> usize {
         grid.push(row);
     }
 
-   grid.last().unwrap()[(width - 1) / 2]
+    grid.last().unwrap()[(width - 1) / 2]
 }
 
 #[cfg(test)]

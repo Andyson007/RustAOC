@@ -130,7 +130,7 @@ impl<const N: usize, T: PartialEq> PartialEq for StackVec<N, T> {
 
 impl<const N: usize, T: Eq> Eq for StackVec<N, T> {}
 
-impl<const N: usize, T: BitEq> Hash for StackVec<N, T> {
+impl<const N: usize, T: Hash + BitEq> Hash for StackVec<N, T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         unsafe { self.buf.hash_with_len(state, self.len) };
     }

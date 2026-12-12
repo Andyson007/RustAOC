@@ -1,3 +1,6 @@
+#![feature(test)]
+extern crate test;
+
 fn main() {
     let ans = solve(include_str!("../../input"));
     println!("{ans}")
@@ -23,8 +26,10 @@ pub fn solve(input: &str) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use crate::solve;
+    use std::hint::black_box;
+    use test::Bencher;
 
     #[test]
     fn example() {
@@ -32,5 +37,12 @@ mod test {
         assert_eq!(solve(r"roygbv"), 11);
         assert_eq!(solve(r"vbgyor"), 30);
         assert_eq!(solve(r"vvvvvv"), 35);
+    }
+
+    #[bench]
+    fn part1(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), 3544);
+        b.iter(|| solve(input))
     }
 }

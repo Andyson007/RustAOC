@@ -1,10 +1,16 @@
 #![feature(test)]
 extern crate test;
+use std::hint::black_box;
+
 use day_05::parse;
 
 fn main() {
-    let ans = solve(include_str!("../../input"));
-    println!("{ans}")
+    for i in 0..10000 {
+        let input = include_str!("../../input");
+        let ans = solve(input);
+        black_box(ans);
+        // println!("{ans}")
+    }
 }
 
 pub fn solve(input: &str) -> usize {

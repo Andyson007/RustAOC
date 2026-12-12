@@ -3,16 +3,17 @@ extern crate test;
 use std::{
     fmt::Debug,
     hint::black_box,
+    iter::Peekable,
     ops::{Add, AddAssign, Not, RangeFrom, RangeFull, RangeTo},
 };
 
 fn main() {
-    // for _ in 0..100000 {
+    for _ in 0..100000 {
         let input = black_box(include_str!("../../input"));
         let ans = solve(input);
         black_box(ans);
         // println!("{ans}")
-    // }
+    }
 }
 
 pub fn solve(input: &str) -> usize {
@@ -172,16 +173,16 @@ impl Ranges {
     fn merge(mut a: Vec<(usize, Range)>, mut b: Vec<(usize, Range)>) -> Vec<(usize, Range)> {
         Self::normalize(&mut a);
         Self::normalize(&mut b);
-        let mut split_points = a
-            .iter()
-            .skip(1)
-            .map(|x| x.1.start.unwrap())
-            .chain(b.iter().skip(1).map(|x| x.1.start.unwrap()))
-            .collect::<Vec<isize>>();
-        split_points.sort_unstable();
-
-        let a_vec = split_by_points(a, split_points.clone());
-        let b_vec = split_by_points(b, split_points);
+        let split_points_a = merge_iter(
+            a.iter().skip(1).map(|x| x.1.start.unwrap()),
+            b.iter().skip(1).map(|x| x.1.start.unwrap()),
+        );
+        let split_points_b = merge_iter(
+            a.iter().skip(1).map(|x| x.1.start.unwrap()),
+            b.iter().skip(1).map(|x| x.1.start.unwrap()),
+        );
+        let a_vec = split_by_points(a.clone(), split_points_a.into_iter());
+        let b_vec = split_by_points(b.clone(), split_points_b.into_iter());
 
         a_vec
             .into_iter()
@@ -212,9 +213,55 @@ impl Ranges {
     }
 }
 
+fn merge_iter<I, J, T>(a: I, b: J) -> MergeIter<I, J, I::Item>
+where
+    I: Iterator<Item = T>,
+    J: Iterator<Item = T>,
+    T: Ord,
+{
+    MergeIter {
+        a: a.peekable(),
+        b: b.peekable(),
+    }
+}
+
+struct MergeIter<I, J, T>
+where
+    I: Iterator<Item = T>,
+    J: Iterator<Item = T>,
+    T: Ord,
+{
+    a: Peekable<I>,
+    b: Peekable<J>,
+}
+
+impl<I, J, T> Iterator for MergeIter<I, J, T>
+where
+    I: Iterator<Item = T>,
+    J: Iterator<Item = T>,
+    T: Ord + Debug,
+{
+    type Item = T;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match (self.a.peek(), self.b.peek()) {
+            (None, None) => None,
+            (None, Some(_)) => self.b.next(),
+            (Some(_), None) => self.a.next(),
+            (Some(a), Some(b)) => {
+                if a < b {
+                    self.a.next()
+                } else {
+                    self.b.next()
+                }
+            }
+        }
+    }
+}
+
 fn split_by_points(
     data: Vec<(usize, Range)>,
-    points: Vec<isize>,
+    points: impl Iterator<Item = isize>,
 ) -> impl Iterator<Item = (usize, Range)> {
     let mut iter = data.into_iter();
     let mut cmp_iter = points.into_iter();
@@ -249,20 +296,16 @@ where
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.curr.1.is_empty() {
-            let Some(next) = self.iter.next() else {
-                return None;
-            };
+            let next = self.iter.next()?;
             self.curr = next;
         }
         if self.curr.1.start.is_some_and(|x| x == self.cmp) {
-            let Some(next) = self.cmp_iter.next() else {
-                return None;
-            };
+            let next = self.cmp_iter.next()?;
             self.cmp = next;
         }
         let (a, b) = self.curr.1.split(self.cmp);
         self.curr.1 = b;
-        return Some((self.curr.0, a));
+        Some((self.curr.0, a))
     }
 }
 

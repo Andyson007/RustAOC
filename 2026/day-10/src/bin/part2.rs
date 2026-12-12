@@ -12,12 +12,13 @@ use day_10::{DIRS, Dir, Pos, stackvec::StackVec};
 use std::thread;
 use std::{hint::black_box, mem};
 
+
 fn main() {
-    // for _ in 0..100 {
+    for _ in 0..1000 {
         let ans = solve(black_box(include_str!("../../input")));
         black_box(ans);
         // println!("{ans}");
-    // }
+    }
 }
 
 #[cfg(not(feature = "threads"))]
