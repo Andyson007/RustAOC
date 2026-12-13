@@ -1,4 +1,5 @@
-#![feature(binary_heap_as_mut_slice)]
+#![feature(test)]
+extern crate test;
 
 use day_10::{DIRS, Dir, Pos};
 
@@ -52,36 +53,18 @@ fn solve_maze(maze: &[u8]) -> usize {
             shelter: Pos::new(len_per_maze as u8 - 2, len_per_maze as u8 - 2),
         };
         let mut visited = HashSet::new();
-        visited.insert(state.robot);
         let mut heap = BinaryHeap::new();
         heap.push(state);
 
         while let Some(node) = heap.pop() {
+        if !visited.insert(node.robot) {continue;}
             for dir in DIRS {
                 let next_state = node.clone().with_move(dir, &maze);
                 if next_state.robot == node.shelter {
                     sum += node.dist + 1;
                     continue 'outer;
                 }
-                if visited.insert(next_state.robot) {
-                    heap.push(next_state);
-                } else {
-                    // SAFETY
-                    // 0 < i < slice.len() -> slice[(i - 1) / 2] >= slice[i]
-                    let slice = unsafe { heap.as_mut_slice() };
-                    let Some(pos) = slice.iter().position(|x| x.robot == next_state.robot) else {
-                        continue;
-                    };
-                    if slice[pos].dist <= next_state.dist {
-                        continue;
-                    }
-                    slice[pos].dist = next_state.dist;
-                    let mut i = pos;
-                    while i > 0 && slice[(i - 1) / 2] > slice[i] {
-                        slice.swap((i - 1) / 2, i);
-                        i = (i - 1) / 2;
-                    }
-                }
+                heap.push(next_state);
             }
         }
         panic!();
@@ -152,8 +135,12 @@ impl State {
     }
 }
 #[cfg(test)]
-mod test {
-    use crate::{solve, solve_maze};
+mod tests {
+    use std::hint::black_box;
+
+    use test::Bencher;
+
+use crate::{solve, solve_maze};
 
     #[test]
     fn example() {
@@ -225,5 +212,12 @@ mod test {
                 .as_bytes(),
         );
         assert_ne!(ans, 0)
+    }
+
+    #[bench]
+    fn part1(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), 36457574400);
+        b.iter(|| solve(input));
     }
 }

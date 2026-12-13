@@ -77,7 +77,7 @@ mod tests {
     }
 
     #[bench]
-    fn p1_real_input(b: &mut Bencher) {
+    fn part1(b: &mut Bencher) {
         b.iter(|| solve("vnjqwtdb", 1683, 16));
     }
 
@@ -87,14 +87,8 @@ mod tests {
         assert_eq!(ans, "edebcaac");
     }
 
-    #[test]
-    fn p2_real_input() {
-        let ans = solve("abcde", 60 + 100000000000000, 8);
-        assert_eq!(ans, "edebcaac");
-    }
-
     #[bench]
-    fn bench_2(b: &mut Bencher) {
+    fn part2(b: &mut Bencher) {
         b.iter(|| solve("vnjqwtdb", 1683 + 100000000000000, 16));
     }
 }

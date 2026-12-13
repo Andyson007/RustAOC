@@ -158,12 +158,10 @@ fn handle_node(
     if node.heuristic == 0 {
         #[cfg(feature = "moves")]
         display_dirs(&node.moves);
-        // println!("Explored: {}", visited.len());
-        // println!("Btree: {}", heap.len());
         return Some(node.dist);
     }
     for dir in DIRS {
-        let next_state = node.clone().with_move(dir, &mazes);
+        let next_state = node.clone().with_move(dir, mazes);
         if next_state.dist + next_state.heuristic == weight {
             if let Some(x) = handle_node(weight, next_state, heap, visited, mazes) {
                 return Some(x);

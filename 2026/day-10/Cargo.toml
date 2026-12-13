@@ -11,5 +11,7 @@ hashbrown = {version = "0.17.2", optional = true}
 debug = "line-tables-only"
 
 [features]
+default-features = ["hashbrown"]
 moves = []
 threads = []
+hashbrown = ["dep:hashbrown"]

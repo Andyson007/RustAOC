@@ -1,8 +1,12 @@
 [package]
-name = "day-01"
+name = "day-12"
 version = "0.1.0"
 edition = "2024"
 default-run = "part1"
 
 [profile.release]
 debug = "line-tables-only"
+
+
+[features]
+assume_unique = [] # Assume that any given submaze doesn't have two routes between two exits

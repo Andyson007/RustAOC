@@ -181,6 +181,7 @@ impl Ranges {
             a.iter().skip(1).map(|x| x.1.start.unwrap()),
             b.iter().skip(1).map(|x| x.1.start.unwrap()),
         );
+
         let a_vec = split_by_points(a.clone(), split_points_a.into_iter());
         let b_vec = split_by_points(b.clone(), split_points_b.into_iter());
 

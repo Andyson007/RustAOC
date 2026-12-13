@@ -1,27 +1,40 @@
 #![feature(test)]
 extern crate test;
 
-use std::collections::HashMap;
-
 fn main() {
-    let ans = solve(parse(include_str!("../../input")));
+    let ans = solve(include_str!("../../input"));
     println!("{ans}")
 }
 
-fn parse(input: &str) -> impl Iterator<Item = usize> {
-    input.lines().map(|x| x.parse().unwrap())
-}
+pub fn solve(input: &str) -> usize {
+    let mut counters = [0; 0x1000];
+    let mut mins = [0, 0, 0];
+    let mut mincounter = 0;
+    for line in input.as_bytes().chunks(4) {
+        let num = (u32::from_be_bytes(*line.as_array().unwrap()) >> 8) ^ 0x303030;
+        let idx = (num & 0xff) | (num & 0xff0000) >> 8 | ((num & 0xff00) >> 4);
 
-pub fn solve(iter: impl Iterator<Item = usize>) -> usize {
-    let mut counts = HashMap::new();
-    for line in iter {
-        *counts.entry(line).or_insert(0) += 1;
+        counters[idx as usize] += 1;
+        if mincounter < 3 {
+            mins[mincounter] = idx as usize;
+            mincounter += 1;
+        }
     }
-    let mut arr = counts.iter().collect::<Vec<_>>();
-    arr.sort_by_key(|x| x.1);
-
-    eprintln!("{arr:?}");
-    arr[0].0 * arr[1].0 * arr[2].0
+    for (idx, count) in counters.into_iter().enumerate() {
+        if count == 0 {
+            continue;
+        }
+        if count < counters[mins[0]] {
+            mins[0] = idx as usize;
+        } else if count < counters[mins[1]] {
+            mins[1] = idx as usize;
+        } else if count < counters[mins[2]] {
+            mins[2] = idx as usize;
+        }
+    }
+    mins.map(|x| (x & 0x0f) + ((x & 0xf0) >> 4) * 10 + ((x & 0xf00) >> 8) * 100)
+        .iter()
+        .product()
 }
 
 #[cfg(test)]
@@ -30,12 +43,12 @@ mod tests {
 
     use test::Bencher;
 
-    use crate::{parse, solve};
+    use crate::solve;
 
     #[bench]
-    fn part1(b: &mut Bencher) {
+    fn part2(b: &mut Bencher) {
         let input = black_box(include_str!("../../input"));
-        assert_eq!(solve(parse(input)), 544753692);
-        b.iter(|| solve(parse(input)));
+        assert_eq!(solve(input), 544753692);
+        b.iter(|| solve(input));
     }
 }
