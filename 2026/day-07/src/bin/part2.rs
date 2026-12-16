@@ -1,17 +1,21 @@
+#![feature(likely_unlikely)]
 #![feature(test)]
 
 extern crate test;
 use std::{
+    cmp::min,
     collections::{HashMap, hash_map::Entry},
     fmt::{Debug, Display},
+    hint::likely,
     iter,
     ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign},
-    process::Output,
 };
 
 fn main() {
-    let ans = solve(include_str!("../../input"));
-    println!("{},{}", ans.x, ans.y);
+    for i in 0..100 {
+        let ans = solve(include_str!("../../input"));
+        println!("{},{}", ans.x, ans.y);
+    }
 }
 
 fn solve(input: &str) -> Pos {
@@ -48,6 +52,15 @@ fn solve(input: &str) -> Pos {
 struct Pos {
     x: Fraction,
     y: Fraction,
+}
+
+impl Pos {
+    pub fn new(x: usize, y: usize) -> Self {
+        Self {
+            x: (x as isize).into(),
+            y: (y as isize).into(),
+        }
+    }
 }
 
 impl Add for Pos {
@@ -114,14 +127,28 @@ struct Fraction {
     denom: usize,
 }
 
-fn gcd(a: usize, b: usize) -> usize {
+fn gcd(mut a: usize, mut b: usize) -> usize {
     if a == 0 {
         return b;
+    };
+    if b == 0 {
+        return a;
+    };
+
+    let mut az = a.trailing_zeros();
+    let bz = b.trailing_zeros();
+    let shift = min(az, bz);
+    b >>= bz;
+
+    while a != 0 {
+        a >>= az;
+        let diff = b as isize - a as isize;
+        az = diff.trailing_zeros();
+        b = min(a, b);
+        a = diff.unsigned_abs()
     }
-    if a < b {
-        return gcd(b, a);
-    }
-    gcd(a - b, b)
+
+    b << shift
 }
 
 impl Neg for Fraction {
@@ -145,7 +172,7 @@ impl Fraction {
     }
 
     pub fn inverse(self) -> Self {
-        let mut is_negative = self.num.is_negative();
+        let is_negative = self.num.is_negative();
         assert_ne!(self.num, 0);
         Self {
             num: self.denom as isize * if is_negative { -1 } else { 1 },
@@ -273,7 +300,7 @@ impl<T> Row<T> {
     where
         I: IntoIterator<Item = (usize, isize)>,
     {
-        let mut ret_row = Vec::new();
+        let mut ret_row = Vec::with_capacity(2048);
         for val in values {
             ret_row.extend(iter::repeat_n(
                 Fraction::default(),
@@ -330,6 +357,9 @@ impl<T> Row<T> {
         let mult = self.row[column] / reference.row[column];
 
         for i in 0..self.row.len() {
+            if likely(reference.row[i].num == 0) {
+                continue;
+            }
             self.row[i] -= reference.row[i] * mult;
         }
         self.ans -= reference.ans * mult;
@@ -483,5 +513,20 @@ impl<'a> IndexLookup<'a> {
                 self.next - 1
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::hint::black_box;
+    use test::Bencher;
+
+    use crate::{Pos, solve};
+
+    #[bench]
+    fn part2(b: &mut Bencher) {
+        let input = black_box(include_str!("../../input"));
+        assert_eq!(solve(input), Pos::new(17145, 11085));
+        b.iter(|| solve(input));
     }
 }
