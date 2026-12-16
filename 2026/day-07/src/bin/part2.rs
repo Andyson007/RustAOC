@@ -355,6 +355,9 @@ impl<T> Row<T> {
         T: Mul<Fraction, Output = T> + SubAssign + Copy,
     {
         let mult = self.row[column] / reference.row[column];
+        if mult.num == 0 {
+            return;
+        }
 
         for i in 0..self.row.len() {
             if likely(reference.row[i].num == 0) {
